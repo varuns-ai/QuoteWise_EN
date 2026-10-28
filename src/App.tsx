@@ -1,9 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
-import { supabase, uploadLogo, type Quote, type LogoTemplate } from './lib/supabase';
+import { supabase, uploadLogo, getBusinessId, type Quote, type LogoTemplate } from './lib/supabase';
 import { exportQuoteToPdf } from './lib/pdf';
 
+type TierId = 'free' | 'pro' | 'business';
+
+type Tier = {
+  id: TierId;
+  name: string;
+  price: string;
+  tagline: string;
+  features: string[];
+  current: boolean;
+  locked: boolean;
+};
+
 export default function App() {
+  const businessId = useMemo(() => getBusinessId(), []);
+
   const [business, setBusiness] = useState('Your Studio');
   const [client, setClient] = useState('Acme Ltd');
   const [project, setProject] = useState('Website redesign');
@@ -31,6 +45,38 @@ export default function App() {
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [showPricing, setShowPricing] = useState(false);
+
+  const tiers: Tier[] = [
+    {
+      id: 'free',
+      name: 'Free calculator',
+      price: '€0',
+      tagline: 'Unlimited basic estimates, calculated in the browser.',
+      features: ['Unlimited estimates', 'Instant cost calculation', 'Print / save as PDF', 'Save quotes to your account'],
+      current: true,
+      locked: false,
+    },
+    {
+      id: 'pro',
+      name: 'Pro quote pack',
+      price: '€9 – €19',
+      tagline: 'Branded PDF exports, reusable templates, payment terms, and a client-ready proposal.',
+      features: ['Everything in Free', 'Branded PDF exports with your logo', 'Reusable logo & quote templates', 'Payment terms & client-ready proposal'],
+      current: false,
+      locked: true,
+    },
+    {
+      id: 'business',
+      name: 'Business template bundle',
+      price: '€19 – €29',
+      tagline: 'Quote templates, project cost tracker, and pricing spreadsheet.',
+      features: ['Everything in Pro', 'Pre-built quote templates', 'Project cost tracker', 'Pricing spreadsheet export'],
+      current: false,
+      locked: true,
+    },
+  ];
+
   const money = (n: number) =>
     new Intl.NumberFormat('en-IE', {
       style: 'currency',
@@ -50,6 +96,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('quotes')
       .select('*')
+      .eq('business_id', businessId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -58,17 +105,18 @@ export default function App() {
     }
     setSavedQuotes(data as Quote[]);
     setLoadError(null);
-  }, []);
+  }, [businessId]);
 
   const fetchLogoTemplates = useCallback(async () => {
     const { data, error } = await supabase
       .from('logo_templates')
       .select('*')
+      .eq('business_id', businessId)
       .order('created_at', { ascending: false });
 
     if (error) return;
     setLogoTemplates(data as LogoTemplate[]);
-  }, []);
+  }, [businessId]);
 
   useEffect(() => {
     void fetchQuotes();
@@ -80,7 +128,7 @@ export default function App() {
     if (!file) return;
     setLogoUploading(true);
     setLogoError(null);
-    const { url, error } = await uploadLogo(file);
+    const { url, error } = await uploadLogo(file, businessId);
     setLogoUploading(false);
     if (error) {
       setLogoError(error);
@@ -101,7 +149,7 @@ export default function App() {
     setSavingTemplate(true);
     const { error } = await supabase
       .from('logo_templates')
-      .insert({ name, logo_url: logoUrl })
+      .insert({ name, logo_url: logoUrl, business_id: businessId })
       .select()
       .single();
     setSavingTemplate(false);
@@ -119,7 +167,7 @@ export default function App() {
   };
 
   const handleDeleteTemplate = async (id: string) => {
-    const { error } = await supabase.from('logo_templates').delete().eq('id', id);
+    const { error } = await supabase.from('logo_templates').delete().eq('id', id).eq('business_id', businessId);
     if (error) return;
     await fetchLogoTemplates();
   };
@@ -129,6 +177,7 @@ export default function App() {
     setSaveError(null);
 
     const payload = {
+      business_id: businessId,
       business: business.trim(),
       client: client.trim(),
       project: project.trim(),
@@ -194,7 +243,7 @@ export default function App() {
   };
 
   const handleDeleteQuote = async (id: string) => {
-    const { error } = await supabase.from('quotes').delete().eq('id', id);
+    const { error } = await supabase.from('quotes').delete().eq('id', id).eq('business_id', businessId);
     if (error) {
       setLoadError(error.message);
       return;
@@ -207,6 +256,13 @@ export default function App() {
 
   return (
     <main className="app">
+      <div className="biz-bar">
+        <span className="biz-bar-label">Business ID: {businessId.slice(0, 16)}…</span>
+        <button className="biz-bar-btn" onClick={() => setShowPricing((v) => !v)}>
+          {showPricing ? 'Hide plans' : 'View plans'}
+        </button>
+      </div>
+
       <header className="hero">
         <div className="brand-mark" aria-hidden="true">
           Q
@@ -217,6 +273,43 @@ export default function App() {
           Create a clear, professional project quotation in minutes.
         </p>
       </header>
+
+      {showPricing && (
+        <section className="pricing-section">
+          <div className="pricing-header">
+            <p className="eyebrow">PRICING</p>
+            <h2>Choose your plan</h2>
+          </div>
+          <div className="pricing-grid">
+            {tiers.map((tier) => (
+              <div
+                key={tier.id}
+                className={`pricing-card ${tier.current ? 'current' : ''} ${tier.locked ? 'locked' : ''}`}
+              >
+                {tier.current && <span className="pricing-badge">Current plan</span>}
+                {tier.locked && <span className="pricing-badge locked-badge">Coming soon</span>}
+                <h3 className="pricing-name">{tier.name}</h3>
+                <p className="pricing-price">{tier.price}</p>
+                <p className="pricing-tagline">{tier.tagline}</p>
+                <ul className="pricing-features">
+                  {tier.features.map((f, i) => (
+                    <li key={i}>
+                      <span className="pricing-check" aria-hidden="true">✓</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  className={`pricing-cta ${tier.current ? 'current' : ''}`}
+                  disabled={tier.current || tier.locked}
+                >
+                  {tier.current ? 'Active' : tier.locked ? 'Coming soon' : 'Select'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="actions-bar">
         <button className="action-btn primary" onClick={handleNewQuote}>

@@ -7,6 +7,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export type Quote = {
   id: string;
+  business_id: string;
   business: string;
   client: string;
   project: string;
@@ -27,14 +28,26 @@ export type Quote = {
 
 export type LogoTemplate = {
   id: string;
+  business_id: string;
   name: string;
   logo_url: string;
   created_at: string;
 };
 
-export async function uploadLogo(file: File): Promise<{ url: string; error: string | null }> {
+const BIZ_ID_KEY = 'quotewise_business_id';
+
+export function getBusinessId(): string {
+  let id = localStorage.getItem(BIZ_ID_KEY);
+  if (!id) {
+    id = `biz_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(BIZ_ID_KEY, id);
+  }
+  return id;
+}
+
+export async function uploadLogo(file: File, businessId: string): Promise<{ url: string; error: string | null }> {
   const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
-  const fileName = `logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const fileName = `${businessId}/logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from('logos').upload(fileName, file, {
     cacheControl: '3600',
     upsert: false,
