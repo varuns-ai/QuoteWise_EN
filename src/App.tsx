@@ -362,6 +362,12 @@ export default function App() {
         >
           Export to PDF
         </button>
+        <button
+          className="action-btn"
+          onClick={() => window.print()}
+        >
+          Print
+        </button>
       </div>
       {saveError && <p className="inline-error">Could not save: {saveError}</p>}
 
@@ -596,13 +602,9 @@ export default function App() {
             />
           </label>
 
-          <button className="print-button" onClick={() => window.print()}>
-            <span>Print / Save as PDF</span>
-            <span aria-hidden="true">↗</span>
-          </button>
           <p className="note">
-            <span className="privacy-dot" /> Quotes are saved to your database
-            for future reference. Use the print dialog to save as a PDF.
+            <span className="privacy-dot" /> Quotes are saved to your account
+            for future reference.
           </p>
         </div>
 
