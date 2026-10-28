@@ -4,7 +4,6 @@ type QuoteData = {
   business: string;
   client: string;
   project: string;
-  description: string;
   hours: number;
   rate: number;
   expenses: number;
@@ -130,15 +129,6 @@ export async function exportQuoteToPdf(q: QuoteData) {
   doc.setTextColor(...colors.dark);
   doc.text(doc.splitTextToSize(q.project || 'Untitled project', contentW), margin, y);
   y += 6;
-
-  if (q.description) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(...colors.mid);
-    const descLines = doc.splitTextToSize(q.description, contentW);
-    doc.text(descLines, margin, y);
-    y += descLines.length * 4 + 2;
-  }
 
   y += 4;
 

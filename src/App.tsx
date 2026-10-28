@@ -21,7 +21,6 @@ export default function App() {
   const [business, setBusiness] = useState('Your Studio');
   const [client, setClient] = useState('Acme Ltd');
   const [project, setProject] = useState('Website redesign');
-  const [description, setDescription] = useState('');
   const [hours, setHours] = useState(20);
   const [rate, setRate] = useState(45);
   const [expenses, setExpenses] = useState(100);
@@ -185,7 +184,6 @@ export default function App() {
       business: business.trim(),
       client: client.trim(),
       project: project.trim(),
-      description: description.trim(),
       hours,
       rate,
       expenses,
@@ -224,7 +222,6 @@ export default function App() {
     setBusiness('');
     setClient('');
     setProject('');
-    setDescription('');
     setHours(0);
     setRate(0);
     setExpenses(0);
@@ -242,7 +239,6 @@ export default function App() {
     setBusiness(q.business);
     setClient(q.client);
     setProject(q.project);
-    setDescription(q.description);
     setHours(q.hours);
     setRate(q.rate);
     setExpenses(q.expenses);
@@ -342,7 +338,6 @@ export default function App() {
               business,
               client,
               project,
-              description,
               hours,
               rate,
               expenses,
@@ -489,16 +484,6 @@ export default function App() {
               value={project}
               onChange={(e) => setProject(e.target.value)}
               placeholder="Project name"
-            />
-          </label>
-
-          <label>
-            Description (optional)
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Briefly describe the project scope or notes for the client"
-              rows={3}
             />
           </label>
 
@@ -656,18 +641,6 @@ export default function App() {
             <div className="project-block">
               <p className="eyebrow">PROJECT</p>
               <h3>{project.trim() || 'Untitled project'}</h3>
-              {description.trim() && (
-                <p
-                  style={{
-                    whiteSpace: 'pre-wrap',
-                    color: '#59677a',
-                    fontSize: 12,
-                    margin: '7px 0 0',
-                  }}
-                >
-                  {description.trim()}
-                </p>
-              )}
               <p>Estimated project costs and quotation summary</p>
             </div>
 

@@ -11,7 +11,6 @@ export type Quote = {
   business: string;
   client: string;
   project: string;
-  description: string;
   hours: number;
   rate: number;
   expenses: number;
