@@ -16,6 +16,9 @@ type QuoteData = {
   taxAmount: number;
   total: number;
   logoUrl?: string | null;
+  expiryDate?: string;
+  scopeExclusions?: string;
+  paymentTerms?: string;
 };
 
 const money = (n: number) =>
@@ -197,7 +200,54 @@ export async function exportQuoteToPdf(q: QuoteData) {
     'Estimate only. Confirm project scope, exclusions, payment terms, and applicable tax treatment before sending to your client.';
   doc.text(doc.splitTextToSize(disclaimer, contentW), margin, y);
 
-  y += 10;
+  y += 8;
+
+  if (q.expiryDate) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...colors.mid);
+    const expiryStr = new Date(q.expiryDate + 'T00:00').toLocaleDateString('en-IE', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    doc.text(`QUOTE VALID UNTIL: ${expiryStr}`, margin, y);
+    y += 7;
+  }
+
+  const termsBlocks: { label: string; text: string }[] = [];
+  if (q.scopeExclusions?.trim()) {
+    termsBlocks.push({ label: 'SCOPE & EXCLUSIONS', text: q.scopeExclusions.trim() });
+  }
+  if (q.paymentTerms?.trim()) {
+    termsBlocks.push({ label: 'PAYMENT TERMS', text: q.paymentTerms.trim() });
+  }
+
+  for (const block of termsBlocks) {
+    if (y > pageW - 40) {
+      doc.addPage();
+      y = margin;
+    }
+    doc.setDrawColor(...colors.border);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pageW - margin, y);
+    y += 6;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(...colors.gray);
+    doc.text(block.label, margin, y);
+    y += 4.5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...colors.mid);
+    const blockLines = doc.splitTextToSize(block.text, contentW);
+    doc.text(blockLines, margin, y);
+    y += blockLines.length * 4 + 4;
+  }
+
+  y += 2;
 
   doc.setDrawColor(...colors.border);
   doc.setLineWidth(0.3);

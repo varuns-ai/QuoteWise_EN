@@ -29,6 +29,10 @@ export default function App() {
   const [margin, setMargin] = useState(20);
   const [tax, setTax] = useState(0);
 
+  const [expiryDate, setExpiryDate] = useState('');
+  const [scopeExclusions, setScopeExclusions] = useState('');
+  const [paymentTerms, setPaymentTerms] = useState('50% deposit on acceptance, 50% on completion');
+
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -193,6 +197,9 @@ export default function App() {
       tax_amount: taxAmount,
       total,
       logo_url: logoUrl,
+      expiry_date: expiryDate || null,
+      scope_exclusions: scopeExclusions.trim() || null,
+      payment_terms: paymentTerms.trim() || null,
     };
 
     const { data, error } = await supabase
@@ -224,6 +231,9 @@ export default function App() {
     setBuffer(0);
     setMargin(0);
     setTax(0);
+    setExpiryDate('');
+    setScopeExclusions('');
+    setPaymentTerms('');
     setLogoUrl(null);
   };
 
@@ -239,6 +249,9 @@ export default function App() {
     setBuffer(q.buffer);
     setMargin(q.margin);
     setTax(q.tax);
+    setExpiryDate(q.expiry_date || '');
+    setScopeExclusions(q.scope_exclusions || '');
+    setPaymentTerms(q.payment_terms || '');
     setLogoUrl(q.logo_url);
   };
 
@@ -341,6 +354,9 @@ export default function App() {
               taxAmount,
               total,
               logoUrl,
+              expiryDate,
+              scopeExclusions,
+              paymentTerms,
             })
           }
         >
@@ -480,6 +496,35 @@ export default function App() {
             />
           </label>
 
+          <label>
+            Quote expiry date (optional)
+            <input
+              type="date"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+            />
+          </label>
+
+          <label>
+            Scope & exclusions (optional)
+            <textarea
+              value={scopeExclusions}
+              onChange={(e) => setScopeExclusions(e.target.value)}
+              placeholder="List what is included and excluded from the project scope"
+              rows={3}
+            />
+          </label>
+
+          <label>
+            Payment terms (optional)
+            <textarea
+              value={paymentTerms}
+              onChange={(e) => setPaymentTerms(e.target.value)}
+              placeholder="e.g. 50% deposit on acceptance, 50% on completion. Net 15."
+              rows={2}
+            />
+          </label>
+
           <div className="fields">
             <label>
               Estimated hours
@@ -592,6 +637,18 @@ export default function App() {
                   })}
                 </strong>
               </div>
+              {expiryDate && (
+                <div>
+                  <span>VALID UNTIL</span>
+                  <strong>
+                    {new Date(expiryDate + 'T00:00').toLocaleDateString('en-IE', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </strong>
+                </div>
+              )}
             </div>
 
             <div className="project-block">
@@ -651,6 +708,23 @@ export default function App() {
               Estimate only. Confirm project scope, exclusions, payment terms,
               and applicable tax treatment before sending to your client.
             </p>
+
+            {(scopeExclusions.trim() || paymentTerms.trim()) && (
+              <div className="quote-terms">
+                {scopeExclusions.trim() && (
+                  <div className="terms-block">
+                    <p className="terms-label">SCOPE & EXCLUSIONS</p>
+                    <p className="terms-text">{scopeExclusions.trim()}</p>
+                  </div>
+                )}
+                {paymentTerms.trim() && (
+                  <div className="terms-block">
+                    <p className="terms-label">PAYMENT TERMS</p>
+                    <p className="terms-text">{paymentTerms.trim()}</p>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="quote-footer">
               <span>CREATED WITH QUOTEWISE</span>
               <span>THANK YOU FOR YOUR BUSINESS</span>

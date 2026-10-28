@@ -23,6 +23,9 @@ export type Quote = {
   tax_amount: number;
   total: number;
   logo_url: string | null;
+  expiry_date: string | null;
+  scope_exclusions: string | null;
+  payment_terms: string | null;
   created_at: string;
 };
 
