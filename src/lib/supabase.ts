@@ -21,5 +21,25 @@ export type Quote = {
   subtotal: number;
   tax_amount: number;
   total: number;
+  logo_url: string | null;
   created_at: string;
 };
+
+export type LogoTemplate = {
+  id: string;
+  name: string;
+  logo_url: string;
+  created_at: string;
+};
+
+export async function uploadLogo(file: File): Promise<{ url: string; error: string | null }> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+  const fileName = `logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await supabase.storage.from('logos').upload(fileName, file, {
+    cacheControl: '3600',
+    upsert: false,
+  });
+  if (error) return { url: '', error: error.message };
+  const { data: urlData } = supabase.storage.from('logos').getPublicUrl(fileName);
+  return { url: urlData.publicUrl, error: null };
+}

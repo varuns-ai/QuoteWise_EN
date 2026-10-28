@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
-import { supabase, type Quote } from './lib/supabase';
+import { supabase, uploadLogo, type Quote, type LogoTemplate } from './lib/supabase';
 import { exportQuoteToPdf } from './lib/pdf';
 
 export default function App() {
@@ -15,11 +15,21 @@ export default function App() {
   const [margin, setMargin] = useState(20);
   const [tax, setTax] = useState(0);
 
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+
+  const [logoTemplates, setLogoTemplates] = useState<LogoTemplate[]>([]);
+  const [templateName, setTemplateName] = useState('');
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
   const [savedQuotes, setSavedQuotes] = useState<Quote[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const money = (n: number) =>
     new Intl.NumberFormat('en-IE', {
@@ -50,9 +60,69 @@ export default function App() {
     setLoadError(null);
   }, []);
 
+  const fetchLogoTemplates = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('logo_templates')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) return;
+    setLogoTemplates(data as LogoTemplate[]);
+  }, []);
+
   useEffect(() => {
     void fetchQuotes();
-  }, [fetchQuotes]);
+    void fetchLogoTemplates();
+  }, [fetchQuotes, fetchLogoTemplates]);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoUploading(true);
+    setLogoError(null);
+    const { url, error } = await uploadLogo(file);
+    setLogoUploading(false);
+    if (error) {
+      setLogoError(error);
+      return;
+    }
+    setLogoUrl(url);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoUrl(null);
+    setLogoError(null);
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!logoUrl) return;
+    const name = templateName.trim() || `${business.trim() || 'Business'} logo`;
+    setSavingTemplate(true);
+    const { error } = await supabase
+      .from('logo_templates')
+      .insert({ name, logo_url: logoUrl })
+      .select()
+      .single();
+    setSavingTemplate(false);
+    if (error) {
+      setLogoError(error.message);
+      return;
+    }
+    setTemplateName('');
+    setShowSaveTemplate(false);
+    await fetchLogoTemplates();
+  };
+
+  const handleApplyTemplate = (t: LogoTemplate) => {
+    setLogoUrl(t.logo_url);
+  };
+
+  const handleDeleteTemplate = async (id: string) => {
+    const { error } = await supabase.from('logo_templates').delete().eq('id', id);
+    if (error) return;
+    await fetchLogoTemplates();
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -73,6 +143,7 @@ export default function App() {
       subtotal,
       tax_amount: taxAmount,
       total,
+      logo_url: logoUrl,
     };
 
     const { data, error } = await supabase
@@ -104,6 +175,7 @@ export default function App() {
     setBuffer(0);
     setMargin(0);
     setTax(0);
+    setLogoUrl(null);
   };
 
   const handleLoadQuote = (q: Quote) => {
@@ -118,6 +190,7 @@ export default function App() {
     setBuffer(q.buffer);
     setMargin(q.margin);
     setTax(q.tax);
+    setLogoUrl(q.logo_url);
   };
 
   const handleDeleteQuote = async (id: string) => {
@@ -174,6 +247,7 @@ export default function App() {
               subtotal,
               taxAmount,
               total,
+              logoUrl,
             })
           }
         >
@@ -190,6 +264,90 @@ export default function App() {
               <h2>Build your quote</h2>
             </div>
             <span className="step">01 / DETAILS</span>
+          </div>
+
+          {/* Logo upload section */}
+          <div className="logo-section">
+            <label className="logo-label">Business logo (optional)</label>
+            {logoUrl ? (
+              <div className="logo-preview-row">
+                <img src={logoUrl} alt="Business logo" className="logo-preview-img" />
+                <div className="logo-preview-actions">
+                  <button className="logo-mini-btn" onClick={handleRemoveLogo}>
+                    Remove
+                  </button>
+                  <button
+                    className="logo-mini-btn primary"
+                    onClick={() => setShowSaveTemplate((v) => !v)}
+                  >
+                    Save as template
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="logo-upload-area">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  onChange={handleLogoUpload}
+                  className="logo-file-input"
+                  id="logo-file"
+                />
+                <label htmlFor="logo-file" className="logo-upload-label">
+                  {logoUploading ? 'Uploading…' : 'Click to upload a logo'}
+                </label>
+                <p className="logo-upload-hint">PNG or JPG, recommended size 300×100</p>
+              </div>
+            )}
+            {logoError && <p className="logo-error">{logoError}</p>}
+
+            {showSaveTemplate && logoUrl && (
+              <div className="save-template-row">
+                <input
+                  type="text"
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  placeholder="Template name (e.g. My Company Logo)"
+                  className="template-name-input"
+                />
+                <button
+                  className="logo-mini-btn primary"
+                  onClick={handleSaveTemplate}
+                  disabled={savingTemplate}
+                >
+                  {savingTemplate ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            )}
+
+            {/* Saved logo templates */}
+            {logoTemplates.length > 0 && (
+              <div className="template-list">
+                <p className="template-list-title">Saved logo templates</p>
+                <div className="template-items">
+                  {logoTemplates.map((t) => (
+                    <div key={t.id} className="template-item">
+                      <button
+                        className="template-item-btn"
+                        onClick={() => handleApplyTemplate(t)}
+                        title={t.name}
+                      >
+                        <img src={t.logo_url} alt={t.name} className="template-thumb" />
+                        <span className="template-name-text">{t.name}</span>
+                      </button>
+                      <button
+                        className="template-item-delete"
+                        onClick={() => handleDeleteTemplate(t.id)}
+                        aria-label="Delete template"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <label>
@@ -313,8 +471,12 @@ export default function App() {
         <div className="right-column">
           <div className="panel quote-panel">
             <div className="quote-top">
-              <div>
-                <p className="eyebrow">QUOTATION PREVIEW</p>
+              <div className="quote-top-left">
+                {logoUrl ? (
+                  <img src={logoUrl} alt="Business logo" className="quote-logo" />
+                ) : (
+                  <p className="eyebrow">QUOTATION PREVIEW</p>
+                )}
                 <h2>{business.trim() || 'Your Business'}</h2>
               </div>
               <div className="quote-icon" aria-hidden="true">

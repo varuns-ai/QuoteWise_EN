@@ -15,6 +15,7 @@ type QuoteData = {
   subtotal: number;
   taxAmount: number;
   total: number;
+  logoUrl?: string | null;
 };
 
 const money = (n: number) =>
@@ -23,7 +24,7 @@ const money = (n: number) =>
     currency: 'EUR',
   }).format(Number.isFinite(n) ? n : 0);
 
-export function exportQuoteToPdf(q: QuoteData) {
+export async function exportQuoteToPdf(q: QuoteData) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -42,23 +43,46 @@ export function exportQuoteToPdf(q: QuoteData) {
     gray: [135, 146, 161],
   };
 
-  doc.setFillColor(...colors.primary);
-  doc.roundedRect(margin, y, 10, 10, 3, 3, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text('Q', margin + 5, y + 6.8, { align: 'center' });
+  // Logo area — if a logo URL is provided, fetch the image and place it;
+  // otherwise fall back to the default "Q" brand mark.
+  let logoPlaced = false;
+  if (q.logoUrl) {
+    try {
+      const imgData = await fetchImageAsDataURL(q.logoUrl);
+      if (imgData) {
+        const fmt = detectFormat(imgData);
+        if (fmt) {
+          const logoW = 30;
+          const logoH = 14;
+          doc.addImage(imgData, fmt, margin, y, logoW, logoH);
+          logoPlaced = true;
+          y += logoH + 6;
+        }
+      }
+    } catch {
+      // If logo fails to load, fall through to the default brand mark
+    }
+  }
 
-  doc.setTextColor(...colors.gray);
-  doc.setFontSize(6.5);
-  doc.setFont('helvetica', 'bold');
-  doc.text('SIMPLE PRICING FOR SMALL BUSINESS', margin + 14, y + 3.5);
+  if (!logoPlaced) {
+    doc.setFillColor(...colors.primary);
+    doc.roundedRect(margin, y, 10, 10, 3, 3, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text('Q', margin + 5, y + 6.8, { align: 'center' });
 
-  doc.setTextColor(...colors.dark);
-  doc.setFontSize(22);
-  doc.text('QuoteWise', margin + 14, y + 9);
+    doc.setTextColor(...colors.gray);
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SIMPLE PRICING FOR SMALL BUSINESS', margin + 14, y + 3.5);
 
-  y += 18;
+    doc.setTextColor(...colors.dark);
+    doc.setFontSize(22);
+    doc.text('QuoteWise', margin + 14, y + 9);
+
+    y += 18;
+  }
 
   doc.setDrawColor(...colors.border);
   doc.setLineWidth(0.3);
@@ -186,4 +210,30 @@ export function exportQuoteToPdf(q: QuoteData) {
 
   const fileName = `QuoteWise_${(q.project || 'quote').replace(/[^a-z0-9]+/gi, '_')}_${dateStr.replace(/[^a-z0-9]+/gi, '-')}.pdf`;
   doc.save(fileName);
+}
+
+async function fetchImageAsDataURL(url: string): Promise<string | null> {
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    return await blobToDataURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+function blobToDataURL(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function detectFormat(dataUrl: string): 'PNG' | 'JPEG' | null {
+  if (dataUrl.startsWith('data:image/png')) return 'PNG';
+  if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) return 'JPEG';
+  return null;
 }
